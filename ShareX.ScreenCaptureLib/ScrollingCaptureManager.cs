@@ -82,15 +82,16 @@ namespace ShareX.ScreenCaptureLib
         private Rectangle selectedRectangle;
         private readonly RegionCaptureOptions? regionCaptureOptions;
 
-        public ScrollingCaptureManager(ScrollingCaptureOptions options, RegionCaptureOptions? regionCaptureOptions = null) : this(options, new ScrollingCaptureHost())
+        public ScrollingCaptureManager(ScrollingCaptureOptions options, RegionCaptureOptions? regionCaptureOptions = null)
+            : this(options, new ScrollingCaptureHost(), regionCaptureOptions)
         {
-            this.regionCaptureOptions = regionCaptureOptions;
         }
 
-        internal ScrollingCaptureManager(ScrollingCaptureOptions options, ScrollingCaptureHost host)
+        internal ScrollingCaptureManager(ScrollingCaptureOptions options, ScrollingCaptureHost host, RegionCaptureOptions? regionCaptureOptions = null)
         {
             Options = options;
             this.host = host;
+            this.regionCaptureOptions = regionCaptureOptions;
         }
 
         /// <summary>Stops a running capture at its next step (delays end at once) and releases the images.</summary>
@@ -303,10 +304,17 @@ namespace ShareX.ScreenCaptureLib
 
         public async Task<bool> SelectWindowAsync()
         {
-            // Window detection must stay on to select a window to scroll, so only the active monitor setting is taken from the user's region capture options.
+            // Window detection must stay on to select a window to scroll, so only the active monitor and
+            // magnifier settings are taken from the user's region capture options. They are copied into a
+            // new options object so wheel adjustments during selection do not mutate the user's settings.
             var selection = await host.SelectAsync(new RegionCaptureOptions
             {
-                ActiveMonitorMode = regionCaptureOptions != null && regionCaptureOptions.ActiveMonitorMode
+                ActiveMonitorMode = regionCaptureOptions != null && regionCaptureOptions.ActiveMonitorMode,
+                ShowMagnifier = regionCaptureOptions?.ShowMagnifier ?? true,
+                UseSquareMagnifier = regionCaptureOptions?.UseSquareMagnifier ?? false,
+                MagnifierSize = regionCaptureOptions?.MagnifierSize ?? 150,
+                MagnifierPixelCount = regionCaptureOptions?.MagnifierPixelCount ?? 15,
+                MagnifierScrollAction = regionCaptureOptions?.MagnifierScrollAction ?? RegionCaptureMagnifierScrollAction.Resize
             });
 
             // The selector cannot be cancelled from here; if the capture was closed meanwhile, ignore what it returns.

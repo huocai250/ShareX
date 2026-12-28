@@ -60,6 +60,7 @@ public sealed class ScrollingCaptureBackendTests
         public Func<Task<(Rectangle Rectangle, PlatformWindow? Window)?>> OnSelect { get; set; } =
             () => Task.FromResult<(Rectangle, PlatformWindow?)?>((new Rectangle(0, 0, 40, 40), new PlatformWindow(7, "Page", null, null, new PlatformRectangle(0, 0, 40, 40), false)));
         public int Captures { get; private set; }
+        public RegionCaptureOptions? SelectedOptions { get; private set; }
         public Action<int>? AfterCapture { get; set; }
 
         public override FeatureSupport CaptureSupport => Capture;
@@ -67,7 +68,11 @@ public sealed class ScrollingCaptureBackendTests
         public override void ActivateWindow(long handle) { }
         public override IDisposable? ShowRegion(Rectangle rectangle) => null;
         public override Task Delay(int milliseconds, CancellationToken cancellationToken) => OnDelay(milliseconds, cancellationToken);
-        public override Task<(Rectangle Rectangle, PlatformWindow? Window)?> SelectAsync(RegionCaptureOptions options) => OnSelect();
+        public override Task<(Rectangle Rectangle, PlatformWindow? Window)?> SelectAsync(RegionCaptureOptions options)
+        {
+            SelectedOptions = options;
+            return OnSelect();
+        }
 
         public override Task<SKBitmap?> CaptureAsync(Rectangle rectangle)
         {
@@ -85,6 +90,36 @@ public sealed class ScrollingCaptureBackendTests
         ScrollingCaptureManager manager = new ScrollingCaptureManager(options, host);
         Assert.True(await manager.SelectWindowAsync());
         return manager;
+    }
+
+    [Fact]
+    public async Task SelectionUsesTheMagnifierSettingsFromRegionCapture()
+    {
+        FakeHost host = new FakeHost();
+        RegionCaptureOptions regionOptions = new RegionCaptureOptions
+        {
+            ActiveMonitorMode = true,
+            DetectWindows = false,
+            ShowMagnifier = false,
+            UseSquareMagnifier = true,
+            MagnifierSize = 220,
+            MagnifierPixelCount = 21,
+            MagnifierScrollAction = RegionCaptureMagnifierScrollAction.Zoom
+        };
+        using ScrollingCaptureManager manager = new ScrollingCaptureManager(new ScrollingCaptureOptions(), host, regionOptions);
+
+        Assert.True(await manager.SelectWindowAsync());
+
+        Assert.NotNull(host.SelectedOptions);
+        Assert.True(host.SelectedOptions.ActiveMonitorMode);
+        // Window detection must stay on to select a window to scroll.
+        Assert.True(host.SelectedOptions.DetectWindows);
+        Assert.False(host.SelectedOptions.ShowMagnifier);
+        Assert.True(host.SelectedOptions.UseSquareMagnifier);
+        Assert.Equal(220, host.SelectedOptions.MagnifierSize);
+        Assert.Equal(21, host.SelectedOptions.MagnifierPixelCount);
+        Assert.Equal(RegionCaptureMagnifierScrollAction.Zoom, host.SelectedOptions.MagnifierScrollAction);
+        Assert.NotSame(regionOptions, host.SelectedOptions);
     }
 
     [Fact]
