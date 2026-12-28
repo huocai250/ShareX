@@ -90,7 +90,7 @@ namespace ShareX.UploadersLib.ImageUploaders
             args.Add("method", "flickr.photos.getSizes");
             args.Add("photo_id", photoid);
 
-            string query = OAuthManager.GenerateQuery("https://api.flickr.com/services/rest", args, HttpMethod.POST, AuthInfo);
+            string query = OAuthManager.GenerateQuery("https://api.flickr.com/services/rest", args, HttpMethod.GET, AuthInfo);
 
             string response = await SendRequestAsync(HttpMethod.GET, query, cancellationToken: cancellationToken).ConfigureAwait(false);
 
